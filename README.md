@@ -1,5 +1,7 @@
 # Mom's Photo Studio
 
+**Includes offline AI (~272 MB) / オフラインAI内蔵（約272 MB）**
+
 A simple, free photo editor for the phone. No ads, no login.
 
 Live: https://gutsmcd-cmd.github.io/moms-photo-studio/
