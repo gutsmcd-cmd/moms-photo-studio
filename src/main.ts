@@ -1,5 +1,7 @@
 import './style.css'
 import { newCanvas, ctx2d, clone, fitSize, scaled, brightness, FILTERS, mapPixels, rotate, flip, crop, redEye, blur, artFilter, type C } from './ops'
+import { modelCard, CARD_CSS } from './modelui'
+import { cleanup } from './modelstore'
 import { removeThings, subjectMask, sharpen, paintOnline, STYLE_PROMPTS } from './ai'
 
 const MAX = 2048
@@ -16,6 +18,7 @@ $('#app').innerHTML = `
 <section id="home">
   <p class="hello">Hello! Pick a photo to start.</p>
   <button id="open" class="huge">🖼️ Open my photo</button>
+  <div id="aicard"></div>
   <p class="small">Free. No ads. No sign-in. Your photos stay on your device unless you use the online painter.</p>
 </section>
 <section id="stage" hidden><canvas id="view"></canvas></section>
@@ -31,6 +34,9 @@ $('#app').innerHTML = `
 <input type="file" id="file2" accept="image/*" hidden>`
 
 const view = $<HTMLCanvasElement>('#view'), vg = ctx2d(view)
+document.head.append(Object.assign(document.createElement('style'), { textContent: CARD_CSS }))
+const card = modelCard(() => 'en', undefined, () => void cleanup(['mps-lama-v1', 'mps-rmbg-v1', 'mps-esrgan-v1']))
+$('#aicard').append(card.el)
 const panel = $('#panel')
 let cur: C | null = null
 const hist: C[] = []

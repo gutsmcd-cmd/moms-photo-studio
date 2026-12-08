@@ -1,8 +1,8 @@
 // Background-removal worker. BRIA RMBG-1.4 (quantized ONNX) run with onnxruntime-web (WASM), fully on-device.
 import * as ort from 'onnxruntime-web/wasm'
 
-const MODEL_URL = 'https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx'
-const CACHE = 'mps-rmbg-v1'
+import { ensure as ensureFiles, bytes } from './modelstore'
+const MODEL_KEY = 'briaai/RMBG-1.4/onnx/model_quantized.onnx'
 const SIZE = 1024
 ort.env.wasm.numThreads = 1
 const device = 'wasm'
@@ -10,26 +10,10 @@ const device = 'wasm'
 type Msg = { type: 'run'; bitmap: ImageBitmap } | { type: 'load' }
 let sessP: Promise<ort.InferenceSession> | null = null
 
+// Downloads only this tool's model (verified, resumable) from this site's model store, then works offline.
 async function fetchModel(): Promise<ArrayBuffer> {
-  const cache = await caches.open(CACHE)
-  const hit = await cache.match(MODEL_URL)
-  if (hit) return hit.arrayBuffer()
-  const res = await fetch(MODEL_URL)
-  if (!res.ok || !res.body) throw new Error('download ' + res.status)
-  const total = Number(res.headers.get('content-length')) || 44403226
-  const reader = res.body.getReader()
-  const parts: Uint8Array[] = []
-  let got = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    parts.push(value); got += value.length
-    postMessage({ type: 'progress', loaded: got, total })
-  }
-  const buf = new Uint8Array(got); let o = 0
-  for (const p of parts) { buf.set(p, o); o += p.length }
-  await cache.put(MODEL_URL, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }))
-  return buf.buffer
+  await ensureFiles((p) => postMessage({ type: 'progress', got: p.got, total: p.total }), [MODEL_KEY])
+  return (await bytes(MODEL_KEY)).buffer as ArrayBuffer
 }
 
 function load() {

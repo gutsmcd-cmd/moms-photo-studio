@@ -1,32 +1,16 @@
 // LaMa inpainting worker (onnxruntime-web, WASM). Model: Carve/LaMa-ONNX lama_fp32.onnx (Apache-2.0).
 import * as ort from 'onnxruntime-web/wasm'
 
-const MODEL_URL = 'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx'
-const CACHE = 'mps-lama-v1'
+import { ensure as ensureFiles, bytes } from './modelstore'
+const MODEL_KEY = 'Carve/LaMa-ONNX/lama_fp32.onnx'
 ort.env.wasm.numThreads = 1 // GitHub Pages has no cross-origin isolation
 
 let session: ort.InferenceSession | null = null
 
+// Downloads only this tool's model (verified, resumable) from this site's model store, then works offline.
 async function loadModel(): Promise<ArrayBuffer> {
-  const cache = await caches.open(CACHE)
-  const hit = await cache.match(MODEL_URL)
-  if (hit) return hit.arrayBuffer()
-  const res = await fetch(MODEL_URL)
-  if (!res.ok || !res.body) throw new Error('download ' + res.status)
-  const total = Number(res.headers.get('content-length')) || 208044816
-  const reader = res.body.getReader()
-  const buf = new Uint8Array(total)
-  let got = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    if (got + value.length > buf.length) throw new Error('size')
-    buf.set(value, got); got += value.length
-    postMessage({ type: 'progress', got, total })
-  }
-  const data = buf.subarray(0, got)
-  await cache.put(MODEL_URL, new Response(data, { headers: { 'content-type': 'application/octet-stream' } }))
-  return data.buffer.slice(0, got) as ArrayBuffer
+  await ensureFiles((p) => postMessage({ type: 'progress', got: p.got, total: p.total }), [MODEL_KEY])
+  return (await bytes(MODEL_KEY)).buffer as ArrayBuffer
 }
 
 async function ensure() {
@@ -39,11 +23,6 @@ async function ensure() {
 onmessage = async (e: MessageEvent) => {
   const m = e.data
   try {
-    if (m.type === 'cached') {
-      const c = await caches.open(CACHE)
-      postMessage({ type: 'cached', yes: !!(await c.match(MODEL_URL)) })
-      return
-    }
     if (m.type !== 'run') return
     await ensure()
     postMessage({ type: 'working' })

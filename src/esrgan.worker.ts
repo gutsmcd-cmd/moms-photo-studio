@@ -1,26 +1,15 @@
 // Real-ESRGAN realesr-general-x4v3 (SRVGGNetCompact, BSD-3-Clause) via onnxruntime-web WASM, tiled.
 import * as ort from 'onnxruntime-web/wasm'
 
-const MODEL_URL = 'https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/resolve/main/realesr-general-x4v3.onnx'
-const CACHE = 'mps-esrgan-v1'
+import { ensure as ensureFiles, bytes } from './modelstore'
+const MODEL_KEY = 'CoderViking/realesr-general-x4v3-onnx/realesr-general-x4v3.onnx'
 ort.env.wasm.numThreads = 1 // GitHub Pages has no cross-origin isolation
 let session: ort.InferenceSession | null = null
 
+// Downloads only this tool's model (verified, resumable) from this site's model store, then works offline.
 async function loadModel(): Promise<ArrayBuffer> {
-  const cache = await caches.open(CACHE)
-  const hit = await cache.match(MODEL_URL)
-  if (hit) return hit.arrayBuffer()
-  const res = await fetch(MODEL_URL)
-  if (!res.ok || !res.body) throw new Error('download ' + res.status)
-  const total = Number(res.headers.get('content-length')) || 4866417
-  const reader = res.body.getReader(); const parts: Uint8Array[] = []; let got = 0
-  for (;;) {
-    const { done, value } = await reader.read(); if (done) break
-    parts.push(value); got += value.length; postMessage({ type: 'progress', got, total })
-  }
-  const data = new Uint8Array(got); let o = 0; for (const p of parts) { data.set(p, o); o += p.length }
-  await cache.put(MODEL_URL, new Response(data, { headers: { 'content-type': 'application/octet-stream' } }))
-  return data.buffer
+  await ensureFiles((p) => postMessage({ type: 'progress', got: p.got, total: p.total }), [MODEL_KEY])
+  return (await bytes(MODEL_KEY)).buffer as ArrayBuffer
 }
 
 // Input: one tile (RGBA, w×h). Output: 4x tile RGBA.

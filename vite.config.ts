@@ -13,7 +13,7 @@ export default defineConfig({
         id: '/moms-photo-studio/',
         name: "Mom's Photo Studio",
         short_name: 'Photo Studio',
-        description: 'An easy photo editor with big buttons. Free, no ads, no sign-in.',
+        description: "Fix, brighten and decorate photos. The AI tools work offline on this device. ",
         lang: 'en',
         start_url: './',
         scope: './',
@@ -27,8 +27,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
-        maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,woff2,wasm}'],
+        globIgnores: ['models/**'],
+        maximumFileSizeToCacheInBytes: 40 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching: [

@@ -2,7 +2,7 @@
 import { newCanvas, ctx2d, scaled, fitSize, type C } from './ops'
 
 type Prog = (text: string) => void
-const mb = (n: number) => Math.round(n / 1048576)
+const mb = (n: number) => Math.round(n / 1e6)
 
 function once<T>(w: Worker, post: () => void, onProg: Prog, label: string, done: (m: any) => T | undefined): Promise<T> {
   return new Promise((res, rej) => {
@@ -39,7 +39,7 @@ export async function removeThings(img: C, mask: C, onProg: Prog): Promise<C> {
   const rx = Math.round(Math.min(Math.max(0, cx - rw / 2), img.width - rw)), ry = Math.round(Math.min(Math.max(0, cy - rh / 2), img.height - rh))
   const cut = (src: C) => { const c = newCanvas(512, 512); const g = ctx2d(c); g.imageSmoothingQuality = 'high'; g.drawImage(src, rx, ry, rw, rh, 0, 0, 512, 512); return g.getImageData(0, 0, 512, 512).data }
   const rgba = cut(img), mk = cut(mask)
-  const out = await once<Uint8ClampedArray>(lamaW, () => lamaW!.postMessage({ type: 'run', rgba, mask: mk }), onProg, 'eraser (about 200 MB, Wi-Fi is best)', m => m.type === 'done' ? m.rgba : undefined)
+  const out = await once<Uint8ClampedArray>(lamaW, () => lamaW!.postMessage({ type: 'run', rgba, mask: mk }), onProg, 'eraser (208 MB, Wi-Fi is best)', m => m.type === 'done' ? m.rgba : undefined)
   const res = newCanvas(512, 512); ctx2d(res).putImageData(new ImageData(new Uint8ClampedArray(out), 512, 512), 0, 0)
   // only paste the marked area back (slightly grown and softened)
   const patch = newCanvas(rw, rh); const pg = ctx2d(patch); pg.imageSmoothingQuality = 'high'
@@ -58,7 +58,7 @@ let segW: Worker | null = null
 export async function subjectMask(img: C, onProg: Prog): Promise<C> {
   segW ??= new Worker(new URL('./seg.worker.ts', import.meta.url), { type: 'module' })
   const bmp = await createImageBitmap(img)
-  const r = await once<{ mask: Uint8ClampedArray; size: number }>(segW, () => segW!.postMessage({ type: 'run', bitmap: bmp }, [bmp]), onProg, 'picture-finder (about 45 MB)', m => m.type === 'mask' ? m : undefined)
+  const r = await once<{ mask: Uint8ClampedArray; size: number }>(segW, () => segW!.postMessage({ type: 'run', bitmap: bmp }, [bmp]), onProg, 'picture-finder (44 MB)', m => m.type === 'mask' ? m : undefined)
   const s = r.size; const mc = newCanvas(s, s); const id = new ImageData(s, s)
   for (let i = 0; i < s * s; i++) { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = 255; id.data[i * 4 + 3] = r.mask[i] }
   ctx2d(mc).putImageData(id, 0, 0)
@@ -82,7 +82,7 @@ export async function sharpen(img: C, onProg: Prog): Promise<C> {
     const px0 = Math.max(0, x - P), py0 = Math.max(0, y - P), px1 = Math.min(fs.w, x + tw + P), py1 = Math.min(fs.h, y + th + P)
     const w = px1 - px0, h = py1 - py0
     const rgba = sg.getImageData(px0, py0, w, h).data
-    const out = await once<Uint8ClampedArray>(esrW, () => esrW!.postMessage({ rgba, w, h }), t => onProg(t), 'sharpener (about 5 MB)', m => m.type === 'done' ? m.rgba : undefined)
+    const out = await once<Uint8ClampedArray>(esrW, () => esrW!.postMessage({ rgba, w, h }), t => onProg(t), 'sharpener (4.9 MB)', m => m.type === 'done' ? m.rgba : undefined)
     const tc = newCanvas(w * 4, h * 4); ctx2d(tc).putImageData(new ImageData(new Uint8ClampedArray(out), w * 4, h * 4), 0, 0)
     dg.drawImage(tc, (x - px0) * 4, (y - py0) * 4, tw * 4, th * 4, x * outScale, y * outScale, tw * outScale, th * outScale)
     onProg(`Making it sharper… ${Math.round(++n / tiles.length * 100)}%`)
